@@ -4,6 +4,54 @@
 
 FandanGO plugin designed for NMR facility at CERM (Florence, Italy).
 
+## Installation
+
+Install FandanGO as explained at
+  [https://github.com/FragmentScreen/fandanGO-core](https://github.com/FragmentScreen/fandanGO-core)
+
+Download and install the `fandanGO-nmr-cerm` plugin in FandanGO once:
+```
+git clone [https://github.com/FragmentScreen/fandanGO-nmr-cerm.git](https://github.com/FragmentScreen/fandanGO-nmr-cerm.git)
+
+fandango install-plugin --plugin fandanGO-nmr-cerm
+```
+
+## Usage
+
+Create FandanGO project:
+```
+fandango create-project --name cerm
+```
+
+You can check it was created:
+```
+fandango list-projects
+```
+
+Link this project to the `fandango-cerm-plugin`:
+```
+fandango link-project --name cerm --plugin fandanGO-nmr-cerm
+```
+
+You can check which "actions" can be executed for this project:
+```
+fandango execute --name cerm --help
+```
+
+Generate project metadata (will create `project_cerm_33131.json` file):
+```
+fandango execute --name cerm --action generate-experiment-metadata --vid 33131
+```
+
+Check what we have for the FandanGO project:
+```
+fandango execute --name cerm --action print-project
+```
+
+Send the previous file (`project_cerm_33131.json`) to ARIA (for visit ID 2):
+```
+fandango execute --name cerm --action send-metadata --visit-id 2
+```
 ## Security Scanning
 
 This repo uses [OSV Scanner](https://github.com/google/osv-scanner) for vulnerability detection.
