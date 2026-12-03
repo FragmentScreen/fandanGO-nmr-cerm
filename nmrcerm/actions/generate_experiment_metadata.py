@@ -16,7 +16,7 @@ password = os.getenv('CERM_PASSWORD')
 api_decode = os.getenv('CERM_API_DECODE')
 
 config = configparser.ConfigParser()
-config.read(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), '.config'))
+config.read(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'plugin.cfg'))
 metadata_output_path = config['METADATA'].get('OUTPUT_PATH')
 
 def generate_experiment_metadata(project_name: str, vid: str) -> Dict[str, Any]:

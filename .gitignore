@@ -1,6 +1,6 @@
 # Local config files
 .env
-.config
+plugin.cfg
 
 # Python build files
 venv/
