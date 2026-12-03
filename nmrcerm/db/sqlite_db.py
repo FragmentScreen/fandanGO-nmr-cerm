@@ -1,6 +1,6 @@
 import os
 from typing import Tuple, List, Optional
-from nmrguf.constants import DBNAME
+from nmrcerm.constants import DBNAME
 from fGOdb import SQLiteDB, ProjectInfo
 
 def _db_conn() -> ProjectInfo:
@@ -32,5 +32,5 @@ def get_project_metadata(project_name: str) -> List[Tuple[str, str]]:
         all=True
     )
 
-def get_project_value(project_name: str, key: str, default: Optional[str]) -> str:
+def get_project_value(project_name: str, key: str, default: Optional[str] = None) -> Optional[str]:
     return _db_conn().get(project_name, key) or default
