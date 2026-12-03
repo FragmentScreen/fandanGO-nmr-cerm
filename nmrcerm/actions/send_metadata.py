@@ -8,10 +8,6 @@ from nmrcerm.db.sqlite_db import get_project_value
 
 load_dotenv()
 
-failed_operations = []
-created_records = []
-created_fields = []
-
 def send_metadata(project_name: str):
     """
     Function that sends FandanGO project info to ARIA with robust error handling
@@ -26,6 +22,10 @@ def send_metadata(project_name: str):
 
     success = True
     info = None
+
+    failed_operations = []
+    created_records = []
+    created_fields = []
 
     try:
         visit_id = get_project_value(project_name, 'visit_id')
