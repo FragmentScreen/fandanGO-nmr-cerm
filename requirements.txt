@@ -1,3 +1,5 @@
 python-dotenv>=1.0.1
-fandanGO-aria
 PyJWT >= 2.12.0
+fandanGO-aria>=2.2.6
+fandanGO-db>=0.1.1
+tabulate
