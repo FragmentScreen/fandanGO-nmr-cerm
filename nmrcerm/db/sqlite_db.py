@@ -27,8 +27,7 @@ def get_project_metadata(project_name: str) -> List[Tuple[str, str]]:
     """
     return _db_conn().get(
         project_name,
-        "filtered_library_metadata_path",
-        "experiment_metadata_path",
+        "metadata_path",
         all=True
     )
 
