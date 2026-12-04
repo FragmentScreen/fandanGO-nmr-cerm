@@ -57,7 +57,7 @@ def send_metadata(project_name: str):
         })
 
         # Send all metadata under one record
-        send_sample_metadata(samples_data, sample_record, visit)
+        send_sample_metadata(samples_data, sample_record, visit, created_fields, failed_operations)
 
         # Summary
         print(f"\n{'='*60}")
@@ -89,9 +89,8 @@ def send_metadata(project_name: str):
 
     return success, info
 
-def send_sample_metadata(samples_data: dict, record: Record, visit: DataManager):
-    global failed_operations, created_records, created_fields
-
+def send_sample_metadata(samples_data: dict, record: Record, visit: DataManager,
+                         created_fields: list, failed_operations: list):
     print(f"Processing {len(samples_data)} samples...")
 
     for sample_idx, sample in enumerate(samples_data):
@@ -130,15 +129,14 @@ def send_sample_metadata(samples_data: dict, record: Record, visit: DataManager)
             })
 
             if 'experimentDTO' in sample and sample['experimentDTO']:
-                send_dataset_metadata(sample_uuid, sample, record, visit)
+                send_dataset_metadata(sample_uuid, sample, record, visit, created_fields, failed_operations)
 
         except Exception as e:
             failed_operations.append(f"Sample {sample['name']}: {str(e)}")
             print(f"✗ Failed to process sample {sample['name']}: {e}")
 
-def send_dataset_metadata(sample_uuid: str, sample: dict, record: Record, visit: DataManager):
-    global failed_operations, created_records, created_fields
-
+def send_dataset_metadata(sample_uuid: str, sample: dict, record: Record, visit: DataManager,
+                          created_fields: list, failed_operations: list):
     print(f"  Processing {len(sample['experimentDTO'])} datasets...")
 
     for dataset_idx, experiment_dto in enumerate(sample['experimentDTO']):
@@ -172,15 +170,14 @@ def send_dataset_metadata(sample_uuid: str, sample: dict, record: Record, visit:
             })
 
             if 'experimentList' in experiment_dto and experiment_dto['experimentList']:
-                send_experiment_metadata(record, visit, experiment_dto, dataset_id)
+                send_experiment_metadata(record, visit, experiment_dto, dataset_id, created_fields, failed_operations)
 
         except Exception as e:
             failed_operations.append(f"Dataset {dataset_id}: {str(e)}")
             print(f"    ✗ Failed to process dataset {dataset_id}: {e}")
 
-def send_experiment_metadata(record: Record, visit: DataManager, experiment_dto: dict, dataset_id: str):
-    global failed_operations, created_records, created_fields
-
+def send_experiment_metadata(record: Record, visit: DataManager, experiment_dto: dict, dataset_id: str,
+                             created_fields: list, failed_operations: list):
     print(f"      Processing {len(experiment_dto['experimentList'])} experiments...")
 
     for exp_idx, experiment in enumerate(experiment_dto['experimentList']):
