@@ -3,8 +3,8 @@ import os
 import json
 import requests
 import jwt
-import pprint as pp
 from typing import List, Dict, Any
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 from nmrcerm.db.sqlite_db import update_project
 
@@ -16,7 +16,7 @@ password = os.getenv('CERM_PASSWORD')
 api_decode = os.getenv('CERM_API_DECODE')
 
 config = configparser.ConfigParser()
-config.read(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'plugin.cfg'))
+config.read(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'config.ini'))
 metadata_output_path = config['METADATA'].get('OUTPUT_PATH')
 
 def generate_experiment_metadata(project_name: str, vid: str) -> Dict[str, Any]:
@@ -31,8 +31,26 @@ def generate_experiment_metadata(project_name: str, vid: str) -> Dict[str, Any]:
         Dict: Dictionary containing success status and metadata info
     """
     try:
-        print(f"user:{user}")
-        print(f"password:{password}")
+        missing_settings = [
+            name
+            for name, value in (
+                ("CERM_BASE_URL", metadata_server),
+                ("CERM_USERNAME", user),
+                ("CERM_PASSWORD", password),
+                ("CERM_API_DECODE", api_decode),
+            )
+            if not value or not value.strip()
+        ]
+        if missing_settings:
+            return False, (
+                f"Missing CERM settings: {', '.join(missing_settings)}. "
+                "Set them in the plugin's .env file or in the environment."
+            )
+
+        base_url = urlsplit(metadata_server)
+        if base_url.scheme not in ("http", "https") or not base_url.hostname:
+            return False, "CERM_BASE_URL must be a full HTTP or HTTPS URL."
+
         token = login(user, password)
         
         api_response = call_protected(token, vid)
@@ -62,7 +80,6 @@ def login(username: str, password: str) -> str:
     #r = requests.post(f"{BASE_URL}/auth/login",json={"username": username, "password": password}, verify="spring.crt")
     r.raise_for_status()
     token = r.json()["token"]
-    print("Token JWT ottenuto:", token)
     return token
 
 def call_protected(token: str, vid: str) -> Dict[str, Any]:
@@ -70,14 +87,11 @@ def call_protected(token: str, vid: str) -> Dict[str, Any]:
     r = requests.get(f"{metadata_server}/fandango/export/json/PID{vid}", headers=headers, verify=False)
     #r = requests.get(f"{BASE_URL}/fandango/export/json", headers=headers, verify="spring.crt")
     r.raise_for_status()
-    print("Risposta API:", r.text)
-    pp.pprint(r.text)
     return r.json()  
 
 def decode(token: str):
     decoded = jwt.decode(token, api_decode,
     algorithms=["HS256"])
-    print("Payload decodificato:", decoded)
     return decoded
 
 def perform_action(args):
