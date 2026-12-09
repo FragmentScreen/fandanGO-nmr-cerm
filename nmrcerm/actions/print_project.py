@@ -1,5 +1,5 @@
-from nmrcerm.db.sqlite_db import get_project_info
 from tabulate import tabulate
+from nmrcerm.db.sqlite_db import get_project_info
 
 def print_project(project_name):
     """
