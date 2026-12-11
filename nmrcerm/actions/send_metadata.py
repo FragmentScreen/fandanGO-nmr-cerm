@@ -20,31 +20,34 @@ def send_metadata(project_name: str):
         info (dict): bucket, record and field ARIA data
     """
 
-    success = True
-    info = None
+    try:
+        visit_id = get_project_value(project_name, 'visit_id')
+        metadata_path = get_project_value(project_name, 'metadata_path')
+        print(f"visit_id:{visit_id}")
+        print(f"metadata_path:{metadata_path}")
+        with open(metadata_path, 'r') as file:
+            samples = json.load(file)
+        aria = AriaClient(True)
+        aria.login()
+        return upload_visit(aria, int(visit_id), samples)
+    except Exception as exc:
+        print(f"Critical Error: {exc}")
+        return False, str(exc)
 
+
+def upload_visit(aria, visit_id: int, samples_data: list):
+    """Upload samples to an explicit ARIA visit."""
+    success = True
     failed_operations = []
     created_records = []
     created_fields = []
 
     try:
-        visit_id = get_project_value(project_name, 'visit_id')
-        print(f"visit_id:{visit_id}")
-        metadata_path = get_project_value(project_name, 'metadata_path')
-        print(f"metadata_path:{metadata_path}")
-
-        aria = AriaClient(True)
-        aria.login()
-
         today = datetime.today()
         visit = aria.new_data_manager(int(visit_id), 'visit', False)
-        embargo_date = datetime(today.year + 3, today.month, today.day).strftime('%Y-%m-%d')
+        embargo_date = today.replace(year=today.year + 3, day=28 if (today.month, today.day) == (2, 29) else today.day).strftime('%Y-%m-%d')
         bucket = visit.create_bucket(embargo_date)
         print(f"Bucket ID: {bucket.id}")
-
-        # Get experiment metadata
-        with open(metadata_path, 'r') as file:
-            samples_data = json.load(file)
 
         # Create CERM NMR record for project
         sample_record = Record(bucket.id, 'Generic_NMR_CERM', f"CERM NMR Record for Visit {visit_id}")
