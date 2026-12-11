@@ -182,6 +182,7 @@ def request_cerm(method, path, **kwargs):
     address = os.getenv("CERM_CONNECT_HOST")
     url = metadata_server.rstrip("/") + path
     if not address:
+        kwargs.setdefault("verify", os.getenv("CERM_CA_CERT") or True)
         return requests.request(method, url, timeout=30, allow_redirects=False, **kwargs)
 
     ca_bundle = os.getenv("CERM_CA_CERT")
