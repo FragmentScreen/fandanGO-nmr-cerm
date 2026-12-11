@@ -208,14 +208,21 @@ are skipped. Reconcile a pending transfer with ARIA before retrying because a
 partial upload may have already created a bucket or record.
 
 Once the live mapping feed, endpoint and unattended credentials have been
-verified, publish the current mapping CSV atomically and schedule the command
-under the bridge VM account. Run the command manually with the confirmed live
-manifest first, then run `crontab -e` as the bridge account and add the line below.
-It runs at 15 minutes past each hour. Set the checkout and Python paths to
-the deployed release. For example:
+verified, publish the current mapping CSV atomically. Install the cron job
+on the FandanGO bridge VM, where the plugin can reach the CERM REST API.
+SSH in as the account that runs FandanGO:
+
+```sh
+ssh BRIDGE_USER@BRIDGE_HOST
+```
+
+Run the transfer command manually on the bridge with the confirmed live
+manifest first. Then run `crontab -e` in that same SSH session and add the line
+below. It runs once a day at 02:15 in the bridge VM's local timezone. Replace
+the path placeholders with the deployed paths on the bridge.
 
 ```cron
-15 * * * * cd "PATH_TO_PLUGIN_CHECKOUT" && "PATH_TO_FANDANGO_PYTHON" -m nmrcerm.transfer_visits "PATH_TO_LIVE_VISIT_CSV" --target LIVE --apply --state "PATH_TO_LIVE_LEDGER" >> "PATH_TO_TRANSFER_LOG" 2>&1
+15 2 * * * cd "PATH_TO_PLUGIN_CHECKOUT" && "PATH_TO_FANDANGO_PYTHON" -m nmrcerm.transfer_visits "PATH_TO_LIVE_VISIT_CSV" --target LIVE --apply --state "PATH_TO_LIVE_LEDGER" >> "PATH_TO_TRANSFER_LOG" 2>&1
 ```
 
 Use `crontab -l` to confirm the schedule and check the transfer log after the
