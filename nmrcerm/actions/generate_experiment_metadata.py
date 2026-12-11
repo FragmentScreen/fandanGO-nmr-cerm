@@ -41,6 +41,7 @@ def generate_experiment_metadata(project_name: str, vid: str) -> Dict[str, Any]:
             return False, "Set OUTPUT_PATH in the [METADATA] section of plugin.cfg."
 
         samples = fetch_visit_samples(vid)
+        vid = vid.removeprefix("PID")
         json_path = f"{metadata_output_path}/project_{project_name}_{vid}.json"
         os.makedirs(os.path.dirname(json_path), exist_ok=True)
         
