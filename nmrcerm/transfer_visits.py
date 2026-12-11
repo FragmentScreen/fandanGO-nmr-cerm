@@ -16,7 +16,7 @@ from nmrcerm.actions.generate_experiment_metadata import fetch_visit_samples
 from nmrcerm.actions.send_metadata import upload_visit
 
 
-BETA_URL = "https://graphql-beta.aria.services/graphql"
+TARGETS = ("LOCAL", "BETA", "LIVE")
 
 
 def read_visits(path):
@@ -81,7 +81,10 @@ def transfer(visits, state_path, target_mode, endpoint, samples_by_visit=None):
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute("SELECT mode, endpoint FROM transfer_destination WHERE id = 1").fetchone()
             if existing is None and db.execute("SELECT 1 FROM visit_transfer LIMIT 1").fetchone():
-                existing = ("BETA", BETA_URL)
+                raise ValueError(
+                    "This ledger has transfers without a recorded ARIA destination. "
+                    "Reconcile them and bind the ledger to its original destination before retrying."
+                )
             if existing is not None and existing != (target_mode, endpoint):
                 raise ValueError("This ledger belongs to another ARIA destination. Use a separate ledger.")
             db.execute("INSERT OR IGNORE INTO transfer_destination VALUES (1, ?, ?)",
@@ -139,38 +142,38 @@ def transfer(visits, state_path, target_mode, endpoint, samples_by_visit=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path, help="CSV mapping ready CERM visits to ARIA visits")
-    parser.add_argument("--target", choices=("LOCAL", "BETA", "LIVE"),
-                        help="ARIA environment to use (required with --apply)")
     parser.add_argument("--export", type=Path, help="Use a CERM bulk JSON snapshot instead of the live API")
     parser.add_argument("--state", type=Path, help="Persistent SQLite ledger shared by all runs")
     parser.add_argument("--apply", action="store_true", help="Create records in the selected ARIA environment")
     args = parser.parse_args()
     try:
+        mode = os.getenv("DEV", "").strip().upper()
+        if mode and mode not in TARGETS:
+            parser.error("Set DEV to LOCAL, BETA, or LIVE")
         visits = read_visits(args.manifest)
         samples_by_visit = read_export(args.export, visits) if args.export else None
         if not args.apply:
             for source, target in visits.items():
                 count = "" if samples_by_visit is None else f" ({len(samples_by_visit[source])} samples)"
-                print(f"CERM {source} -> ARIA {args.target or '(target unspecified)'} {target}{count}")
+                print(f"CERM {source} -> ARIA {mode or '(target unspecified)'} {target}{count}")
             return 0
-        if args.state is None or args.target is None:
-            parser.error("--apply requires both --state and --target")
-        endpoint_key = f"ARIA_GQL_{args.target}"
+        if args.state is None or not mode:
+            parser.error("--apply requires --state and DEV set to LOCAL, BETA, or LIVE")
+        endpoint_key = f"ARIA_GQL_{mode}"
         endpoint = os.getenv(endpoint_key, "").strip()
         url = urlsplit(endpoint)
-        if os.getenv("DEV") != args.target:
-            parser.error(f"Set DEV={args.target} to match --target")
-        if args.target == "LOCAL":
+        if mode == "LOCAL":
             if url.scheme not in ("http", "https") or url.hostname not in ("localhost", "127.0.0.1", "::1"):
                 parser.error("ARIA_GQL_LOCAL must use a loopback address")
         elif (url.scheme != "https" or not url.hostname
-              or (args.target == "BETA" and endpoint != BETA_URL)
-              or (args.target == "LIVE" and url.hostname == urlsplit(BETA_URL).hostname)):
-            parser.error(f"Set {endpoint_key} to the HTTPS endpoint for {args.target}")
+              or (mode == "LIVE" and url.hostname ==
+                  urlsplit(os.getenv("ARIA_GQL_BETA", "").strip()).hostname)):
+            parser.error(f"Set {endpoint_key} to the HTTPS endpoint for {mode}")
+        os.environ["DEV"] = mode
         os.environ[endpoint_key] = endpoint
         if not all(os.getenv(key) for key in ("ARIA_CONNECTION_USERNAME", "ARIA_CONNECTION_PASSWORD")):
             parser.error("Set ARIA_CONNECTION_USERNAME and ARIA_CONNECTION_PASSWORD for unattended login")
-        return transfer(visits, args.state, args.target, endpoint, samples_by_visit)
+        return transfer(visits, args.state, mode, endpoint, samples_by_visit)
     except (OSError, ValueError, sqlite3.Error) as exc:
         print(exc, file=sys.stderr)
         return 1

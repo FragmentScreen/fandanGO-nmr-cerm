@@ -162,7 +162,8 @@ You can also use `fandanGO execute --name PROJECT_NAME --action check-cerm-login
 ### Select the ARIA environment
 
 Set `DEV` and the matching endpoint in the environment or `.env`. Use the
-account and keyring configured for that destination.
+account and keyring configured for that destination. The transfer command
+selects the destination from `DEV`.
 
 | Target | GraphQL setting | OAuth login setting |
 | --- | --- | --- |
@@ -174,17 +175,17 @@ account and keyring configured for that destination.
 
 Create a CSV with the header `cerm_visit_id,aria_visit_id`. Map the CERM ID
 to a confirmed empty test visit in the chosen ARIA environment. For local
-tests with a snapshot already on your device:
+tests with a snapshot already on your device, set `DEV=LOCAL` and run:
 
 ```sh
-"$fgo_python" -m nmrcerm.transfer_visits test-visits.csv --target LOCAL --export ./export.json
-"$fgo_python" -m nmrcerm.transfer_visits test-visits.csv --target LOCAL --export ./export.json --apply --state ./cerm-local-transfers.sqlite
+"$fgo_python" -m nmrcerm.transfer_visits test-visits.csv --export ./export.json
+"$fgo_python" -m nmrcerm.transfer_visits test-visits.csv --export ./export.json --apply --state ./cerm-local-transfers.sqlite
 ```
 
 The first command previews the mapping and sample count. The second creates a
 record. Omit `--export` to fetch directly from the live CERM API through the
-bridge VM. For a Beta test, set `DEV=BETA`, use a Beta visit mapping, pass
-`--target BETA`, and use a separate Beta ledger. Open the destination visit
+bridge VM. For a Beta test, set `DEV=BETA` and use a Beta visit mapping
+and a separate Beta ledger. Open the destination visit
 in ARIA and check its deposited records for `Generic_NMR_CERM` and the
 expected sample, dataset and experiment fields.
 
@@ -196,7 +197,8 @@ Use `plugin.cfg` for the local database and output settings. Keep the existing
 data directory when migrating from `config.yaml`.
 
 Use a live visit manifest reviewed by the CERM and ARIA owners, excluding old
-deposits that have already been reconciled. Preview with `--target LIVE`.
+deposits that have already been reconciled. Preview by running the transfer
+command with the live manifest.
 Then add `--apply --state /path/to/cerm-live-transfers.sqlite` to write.
 For a historical backfill using a bulk snapshot supplied by the ORM operator,
 add `--export /path/to/datafandango.json`. The job checks that every mapped visit
@@ -222,7 +224,7 @@ below. It runs once a day at 02:15 in the bridge VM's local timezone. Replace
 the path placeholders with the deployed paths on the bridge.
 
 ```cron
-15 2 * * * cd "PATH_TO_PLUGIN_CHECKOUT" && "PATH_TO_FANDANGO_PYTHON" -m nmrcerm.transfer_visits "PATH_TO_LIVE_VISIT_CSV" --target LIVE --apply --state "PATH_TO_LIVE_LEDGER" >> "PATH_TO_TRANSFER_LOG" 2>&1
+15 2 * * * cd "PATH_TO_PLUGIN_CHECKOUT" && DEV=LIVE "PATH_TO_FANDANGO_PYTHON" -m nmrcerm.transfer_visits "PATH_TO_LIVE_VISIT_CSV" --apply --state "PATH_TO_LIVE_LEDGER" >> "PATH_TO_TRANSFER_LOG" 2>&1
 ```
 
 Use `crontab -l` to confirm the schedule and check the transfer log after the
