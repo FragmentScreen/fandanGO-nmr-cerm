@@ -95,7 +95,7 @@ CERM_CONNECT_HOST=CERM_API_ADDRESS
 CERM_CA_CERT=PATH_TO_TRUSTED_CERTIFICATE
 ```
 
-To run the plugin on your Mac, open a separate terminal for the SSH tunnel and
+To run the plugin, open a separate terminal for the SSH tunnel and
 keep it open:
 
 ```sh
@@ -110,7 +110,7 @@ ssh -N -o ExitOnForwardFailure=yes \
   -L localhost:18443:192.0.2.40:8443 example-user@bridge.example.org
 ```
 
-In your plugin checkout, use these settings in `.env` for the Mac:
+In your plugin checkout, use these settings in `.env` :
 
 ```dotenv
 CERM_BASE_URL=https://CERTIFICATE_HOSTNAME:LOCAL_FORWARD_PORT
@@ -129,8 +129,8 @@ CERM_CA_CERT=/path/to/trusted-cerm-certificate.pem
 
 Use the hostname on the CERM TLS certificate for `CERTIFICATE_HOSTNAME` and
 the absolute path to the trusted certificate for `PATH_TO_TRUSTED_CERTIFICATE`.
-Choose a free port on your Mac for `LOCAL_FORWARD_PORT` and use it in both the
-SSH command and your Mac’s `.env`. `CERM_API_ADDRESS` and `CERM_API_PORT` are
+Choose a free port on your device for `LOCAL_FORWARD_PORT` and use it in both the
+SSH command and your device’s `.env`. `CERM_API_ADDRESS` and `CERM_API_PORT` are
 the API address and port as seen from the bridge.
 
 ### Check the connection from a terminal
@@ -174,7 +174,7 @@ account and keyring configured for that destination.
 
 Create a CSV with the header `cerm_visit_id,aria_visit_id`. Map the CERM ID
 to a confirmed empty test visit in the chosen ARIA environment. For local
-tests with a snapshot already on your Mac:
+tests with a snapshot already on your device:
 
 ```sh
 "$fgo_python" -m nmrcerm.transfer_visits test-visits.csv --target LOCAL --export ./export.json
