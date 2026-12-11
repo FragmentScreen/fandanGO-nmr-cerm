@@ -74,7 +74,7 @@ flowchart LR
     ARIA["ARIA visit page<br/>Generic_NMR_CERM record"]
 
     DB -->|"Sample and experiment metadata"| API
-    API -->|"Authenticated visit export via the bridge"| Plugin
+    API -->|"Authenticated visit export via the bridge VM"| Plugin
     Plugin -->|"Deposit metadata into the mapped visit"| ARIA
 ```
 
@@ -87,53 +87,72 @@ returned token. Ask the CERM operator for the API credentials and verify that
 the supplied CA certificate matches the service. Store the credentials and
 `CERM_API_DECODE` in the environment or a private `.env`.
 
-On the bridge, use:
+On the bridge VM, replace the placeholder words with the values supplied by CERM:
 
 ```dotenv
-CERM_BASE_URL=https://fandango:8189
-CERM_CONNECT_HOST=150.217.146.37
-CERM_CA_CERT=/absolute/path/to/spring.crt
+CERM_BASE_URL=https://CERTIFICATE_HOSTNAME:CERM_API_PORT
+CERM_CONNECT_HOST=CERM_API_ADDRESS
+CERM_CA_CERT=PATH_TO_TRUSTED_CERTIFICATE
 ```
 
 To run the plugin on your Mac, open a separate terminal for the SSH tunnel and
 keep it open:
 
 ```sh
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18189:150.217.146.37:8189 fandango@bridge.cerm.unifi.it
+ssh -N -o ExitOnForwardFailure=yes -L localhost:LOCAL_FORWARD_PORT:CERM_API_ADDRESS:CERM_API_PORT BRIDGE_USER@BRIDGE_HOST
+```
+
+For example, if you choose local port `18443` and the bridge can reach the
+example API at `192.0.2.40:8443`, the command looks like this:
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes \
+  -L localhost:18443:192.0.2.40:8443 example-user@bridge.example.org
 ```
 
 In your plugin checkout, use these settings in `.env` for the Mac:
 
 ```dotenv
-CERM_BASE_URL=https://fandango:18189
-CERM_CONNECT_HOST=127.0.0.1
-CERM_CA_CERT=/absolute/path/to/spring.crt
+CERM_BASE_URL=https://CERTIFICATE_HOSTNAME:LOCAL_FORWARD_PORT
+CERM_CONNECT_HOST=localhost
+CERM_CA_CERT=PATH_TO_TRUSTED_CERTIFICATE
 ```
 
-The connection verifies `fandango` as the TLS hostname and uses
-`CERM_CONNECT_HOST` as the address to dial.
+For the same example, if the API certificate names `cerm-api.example.org`,
+use the local forwarded port in `CERM_BASE_URL`:
+
+```dotenv
+CERM_BASE_URL=https://cerm-api.example.org:18443
+CERM_CONNECT_HOST=localhost
+CERM_CA_CERT=/path/to/trusted-cerm-certificate.pem
+```
+
+Use the hostname on the CERM TLS certificate for `CERTIFICATE_HOSTNAME` and
+the absolute path to the trusted certificate for `PATH_TO_TRUSTED_CERTIFICATE`.
+Choose a free port on your Mac for `LOCAL_FORWARD_PORT` and use it in both the
+SSH command and your Mac’s `.env`. `CERM_API_ADDRESS` and `CERM_API_PORT` are
+the API address and port as seen from the bridge.
 
 ### Check the connection from a terminal
 
 From the plugin checkout, use the Python in your FandanGO environment.
-On the Mac installation used for this integration:
+Replace the Python path and visit ID before running these commands:
 
 ```sh
-fgo_python=/opt/homebrew/Caskroom/miniconda/base/envs/fandanGO/bin/python
+fgo_python='PATH_TO_FANDANGO_PYTHON'
 "$fgo_python" -m nmrcerm.check_api
-"$fgo_python" -m nmrcerm.check_api --visit 33131
+"$fgo_python" -m nmrcerm.check_api --visit CERM_VISIT_ID
 ```
 
-On the bridge, use `~/miniconda3/envs/fandanGO/bin/python` or the Python
-executable in the deployed release. The first command tests login. The second
+On the bridge VM, use the Python executable in the deployed release. The first command tests login. The second
 also fetches a visit and prints its sample count. Both keep the credentials,
 token and response data out of the output, and exit with status 1 on failure.
-You can also use `fandanGO execute --name cerm2 --action check-cerm-login`.
+You can also use `fandanGO execute --name PROJECT_NAME --action check-cerm-login`.
 
 | Result | What to check |
 | --- | --- |
-| Connection refused | Check the TCP port, whether the SSH tunnel is running, and whether the API is listening on the bridge side. |
-| Timeout or name resolution error | Check the bridge SSH session, `CERM_CONNECT_HOST`, and the CERM service address. |
+| Connection refused | Check the TCP port, whether the SSH tunnel is running, and whether the API is listening on the bridge VM side. |
+| Timeout or name resolution error | Check the bridge VM SSH session, `CERM_CONNECT_HOST`, and the CERM service address. |
 | TLS verification failed | Check the `CERM_CA_CERT` path, certificate trust, and hostname in `CERM_BASE_URL`. |
 | HTTP 401 on login | Check the CERM API username and password. |
 | HTTP 403 | Check the account's permission to use the route. |
@@ -147,8 +166,8 @@ account and keyring configured for that destination.
 
 | Target | GraphQL setting | OAuth login setting |
 | --- | --- | --- |
-| Local | `DEV=LOCAL`, `ARIA_GQL_LOCAL=http://localhost:5000/graphql` for the local container used here | `ARIA_CONNECTION_LOGIN_URL_LOCAL` for your local setup |
-| Beta | `DEV=BETA`, `ARIA_GQL_BETA=https://graphql-beta.aria.services/graphql` | `ARIA_CONNECTION_LOGIN_URL` for Beta |
+| Local | `DEV=LOCAL`, `ARIA_GQL_LOCAL` set to your local GraphQL URL | `ARIA_CONNECTION_LOGIN_URL_LOCAL` for your local setup |
+| Beta | `DEV=BETA`, `ARIA_GQL_BETA` set to the Beta URL from `.env.template` | `ARIA_CONNECTION_LOGIN_URL` for Beta |
 | Live | `DEV=LIVE`, `ARIA_GQL_LIVE` set to the operator-confirmed production URL | `ARIA_CONNECTION_LOGIN_URL` for live ARIA |
 
 ### Test deposition
@@ -164,14 +183,14 @@ tests with a snapshot already on your Mac:
 
 The first command previews the mapping and sample count. The second creates a
 record. Omit `--export` to fetch directly from the live CERM API through the
-bridge. For a Beta test, set `DEV=BETA`, use a Beta visit mapping, pass
+bridge VM. For a Beta test, set `DEV=BETA`, use a Beta visit mapping, pass
 `--target BETA`, and use a separate Beta ledger. Open the destination visit
 in ARIA and check its deposited records for `Generic_NMR_CERM` and the
 expected sample, dataset and experiment fields.
 
 ### Backfill and schedule live deposition
 
-Set `DEV=LIVE` and the operator-confirmed `ARIA_GQL_LIVE` endpoint on the bridge.
+Set `DEV=LIVE` and the operator-confirmed `ARIA_GQL_LIVE` endpoint on the bridge VM.
 Configure the live ARIA login credentials and an unattended keyring backend.
 Use `plugin.cfg` for the local database and output settings. Keep the existing
 data directory when migrating from `config.yaml`.
@@ -190,13 +209,13 @@ partial upload may have already created a bucket or record.
 
 Once the live mapping feed, endpoint and unattended credentials have been
 verified, publish the current mapping CSV atomically and schedule the command
-under the bridge account. Run the command manually with the confirmed live
-manifest first, then run `crontab -e` as `fandango` and add the line below.
+under the bridge VM account. Run the command manually with the confirmed live
+manifest first, then run `crontab -e` as the bridge account and add the line below.
 It runs at 15 minutes past each hour. Set the checkout and Python paths to
 the deployed release. For example:
 
 ```cron
-15 * * * * cd /home/fandango/fandanGO/fandanGO-nmr-cerm && /home/fandango/miniconda3/bin/conda run --no-capture-output -n fandanGO python -m nmrcerm.transfer_visits /home/fandango/fandanGO/FandanGOUserData/cerm-live-visits.csv --target LIVE --apply --state /home/fandango/fandanGO/FandanGOUserData/cerm-live-transfers.sqlite >> /home/fandango/fandanGO/FandanGOUserData/cerm-live-transfers.log 2>&1
+15 * * * * cd "PATH_TO_PLUGIN_CHECKOUT" && "PATH_TO_FANDANGO_PYTHON" -m nmrcerm.transfer_visits "PATH_TO_LIVE_VISIT_CSV" --target LIVE --apply --state "PATH_TO_LIVE_LEDGER" >> "PATH_TO_TRANSFER_LOG" 2>&1
 ```
 
 Use `crontab -l` to confirm the schedule and check the transfer log after the
